@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PayrollDB — жұмыс уақыты және еңбекақы есебі</title>
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--tx:#1d2433;--mu:#667085;--pr:#2f5bea;--bd:#e3e8f0;--hd:#eef2ff}
+@media(prefers-color-scheme:dark){:root{--bg:#141823;--card:#1d2333;--tx:#e8ecf5;--mu:#9aa4b8;--pr:#6c8cff;--bd:#2c3550;--hd:#232b42}}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:18px 20px 6px}h1{margin:0;font-size:21px}header p{margin:4px 0 0;color:var(--mu);font-size:13px}
+nav{display:flex;gap:6px;padding:10px 20px;flex-wrap:wrap}
+nav button{border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:8px 14px;border-radius:8px;cursor:pointer}
+nav button.on{background:var(--pr);color:#fff;border-color:var(--pr)}
+main{padding:0 20px 30px;max-width:1000px}section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--mu);gap:3px}
+input,select,textarea{padding:8px;border:1px solid var(--bd);border-radius:7px;background:var(--bg);color:var(--tx);font:inherit}
+textarea{width:100%;min-height:90px;font-family:Consolas,monospace}
+.b{background:var(--pr);color:#fff;border:0;padding:9px 14px;border-radius:7px;cursor:pointer;font:inherit}
+.b.g{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.x{background:none;border:0;color:#d33;cursor:pointer;font-size:15px}
+.w{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+th{background:var(--hd);font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+tr[data-id]{cursor:pointer}tr.sel td{background:var(--hd)}
+.tot{text-align:right;font-size:17px;font-weight:700;margin-top:10px}
+.f{font-style:italic;color:var(--mu);margin:8px 0}.err{color:#d33;white-space:pre-wrap}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
+</head>
+<body>
+<header><h1>💼 Қызметкерлердің жұмыс уақыты мен еңбекақысын есепке алу</h1>
+<p>Деректер базасы және SQL сұратымдар · SQLite браузер ішінде жұмыс істейді (sql.js)</p></header>
+<nav id="nav">
+<button data-t="t1" class="on">Қызметкерлер</button><button data-t="t2">Жұмыс уақыты</button>
+<button data-t="t3">Еңбекақы</button><button data-t="t4">SQL сұраныстар</button></nav>
+<main>
+<section id="t1" class="on">
+ <div class="card"><div class="row">
+  <label>Аты-жөні<input id="e_n"></label><label>Лауазымы<input id="e_p"></label>
+  <label>Бөлімі<input id="e_d"></label><label>Қабылданған күні<input id="e_h" type="date"></label>
+  <label>Сағаттық ақы (₸)<input id="e_r" type="number" min="0" style="width:110px"></label>
+  <button class="b" id="addE">Қызметкерді қосу</button></div></div>
+ <div class="card w" id="tE"></div>
+ <div class="card row"><label>Таңдалған қызметкердің жаңа ақысы<input id="newR" type="number" min="0"></label>
+  <button class="b g" id="upR">Ақыны өзгерту</button><span class="f">Кестеден қызметкерді басып таңдаңыз</span></div>
+</section>
+<section id="t2">
+ <div class="card"><div class="row">
+  <label>Қызметкер<select id="w_e"></select></label><label>Күні<input id="w_d" type="date"></label>
+  <label>Басталуы<input id="w_s" type="time" value="09:00"></label><label>Аяқталуы<input id="w_f" type="time" value="18:00"></label>
+  <label>Сағат<input id="w_h" type="number" min="0" style="width:80px"></label>
+  <button class="b g" id="calcH">Сағатты есептеу</button><button class="b" id="addW">Жұмыс уақытын тіркеу</button></div></div>
+ <div class="card w" id="tW"></div>
+</section>
+<section id="t3">
+ <div class="card"><div class="row"><label>Ай<input id="s_m" type="month" value="2026-11"></label>
+  <button class="b" id="calcS">Жалақыны есептеу</button></div>
+  <div class="f">Жалпы жалақы = Жалпы жұмыс сағаты × Сағаттық төлемақы</div></div>
+ <div class="card w" id="tS"></div><div class="tot" id="tot"></div>
+</section>
+<section id="t4">
+ <div class="card"><label>Дайын сұраныс<select id="pre"></select></label><br>
+  <textarea id="sql" spellcheck="false"></textarea>
+  <div class="row" style="margin-top:8px"><button class="b" id="run">Орындау</button>
+  <button class="b g" id="reset">Базаны бастапқы күйге қайтару</button></div></div>
+ <div class="card w" id="tQ"></div>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>Number(n).toLocaleString('ru-RU');
+const SCHEMA=`
+CREATE TABLE Employees(employee_id INTEGER PRIMARY KEY,full_name TEXT NOT NULL,position TEXT,department TEXT,hire_date TEXT,hourly_rate INTEGER);
+CREATE TABLE WorkTime(work_id INTEGER PRIMARY KEY,employee_id INTEGER,work_date TEXT,start_time TEXT,end_time TEXT,hours INTEGER,FOREIGN KEY(employee_id) REFERENCES Employees(employee_id));
+CREATE TABLE Salary(salary_id INTEGER PRIMARY KEY,employee_id INTEGER,month TEXT,total_hours INTEGER,hourly_rate INTEGER,total_salary INTEGER,FOREIGN KEY(employee_id) REFERENCES Employees(employee_id));`;
+const EMP=[[1,'Айдана Сәрсенова','Бағдарламашы','IT','2025-09-01',1500],[2,'Данияр Қасымов','Жүйелік әкімші','IT','2024-03-15',1800],
+[3,'Мадина Әлиева','Бухгалтер','Қаржы','2025-01-10',1700],[4,'Ерлан Нұрланов','Техник','Қолдау','2023-11-20',1600],
+[5,'Аружан Мұратова','Дизайнер','IT','2024-06-12',1900],[6,'Нұрсұлтан Әбілов','Менеджер','Басқару','2023-08-05',2000],
+[7,'Әсел Бекова','HR маманы','Кадр бөлімі','2025-02-18',1650],[8,'Әлихан Омаров','Аналитик','IT','2024-10-21',2100],
+[9,'Жанар Төлегенова','Экономист','Қаржы','2023-12-11',1750],[10,'Бауыржан Иманов','Инженер','Қолдау','2024-04-09',1850]];
+const PRESETS={
+'Барлық қызметкерлер':'SELECT * FROM Employees;',
+'Сағаттық ақысы ≥ 1700':'SELECT full_name, position, hourly_rate FROM Employees WHERE hourly_rate >= 1700;',
+'Ақы бойынша кему ретімен':'SELECT full_name, hourly_rate FROM Employees ORDER BY hourly_rate DESC;',
+'IT бөлімі':"SELECT full_name, position, department FROM Employees WHERE department = 'IT';",
+'Қызметкерлер саны':'SELECT COUNT(*) AS employee_count FROM Employees;',
+'Әр қызметкердің жалпы сағаты (JOIN + SUM)':'SELECT e.full_name, SUM(w.hours) AS total_hours FROM Employees e JOIN WorkTime w ON e.employee_id = w.employee_id GROUP BY e.employee_id ORDER BY e.employee_id;',
+'Аты-жөні және жұмыс уақыты':'SELECT e.full_name, w.work_date, w.start_time, w.end_time, w.hours FROM Employees e JOIN WorkTime w ON e.employee_id = w.employee_id ORDER BY w.work_date;',
+'Есептелген жалақы':'SELECT e.full_name, s.month, s.total_hours, s.hourly_rate, s.total_salary FROM Employees e JOIN Salary s ON e.employee_id = s.employee_id;',
+'Жалақысы > 250 000':'SELECT e.full_name, s.total_salary FROM Employees e JOIN Salary s ON e.employee_id = s.employee_id WHERE s.total_salary > 250000;',
+'Айдағы жалпы еңбекақы':"SELECT SUM(total_salary) AS total FROM Salary WHERE month = '2026-11';",
+'Формула бойынша (сағат × ақы)':"SELECT e.full_name, s.total_hours * s.hourly_rate AS salary FROM Employees e JOIN Salary s ON e.employee_id = s.employee_id WHERE s.month = '2026-11' ORDER BY e.employee_id;"};
+let SQL,db,selId=null;
+const q=(s,p=[])=>{const st=db.prepare(s);st.bind(p);const r=[];while(st.step())r.push(st.get());st.free();return r};
+const run=(s,p=[])=>{db.run(s,p);save()};
+function save(){try{let s='';db.export().forEach(b=>s+=String.fromCharCode(b));localStorage.setItem('payroll_db',btoa(s))}catch(e){}}
+function load(){try{const s=localStorage.getItem('payroll_db');if(!s)return null;return new SQL.Database(Uint8Array.from(atob(s),c=>c.charCodeAt(0)))}catch(e){return null}}
+function seed(){db=new SQL.Database();db.run(SCHEMA);EMP.forEach(e=>db.run('INSERT INTO Employees VALUES(?,?,?,?,?,?)',e));
+ EMP.forEach(e=>['2026-11-02','2026-11-03'].forEach(d=>db.run('INSERT INTO WorkTime(employee_id,work_date,start_time,end_time,hours) VALUES(?,?,?,?,8)',[e[0],d,'09:00','18:00'])));
+ db.run('PRAGMA foreign_keys=ON');save()}
+function tbl(head,rows,{del,sel}={}){return '<table><tr>'+head.map(h=>`<th>${h}</th>`).join('')+(del?'<th></th>':'')+'</tr>'+
+ rows.map(r=>`<tr ${sel?`data-id="${r[0]}"`:''} class="${sel&&r[0]==selId?'sel':''}">`+r.map(c=>`<td>${esc(c)}</td>`).join('')+(del?`<td><button class="x" data-del="${del}" data-id="${r[0]}" title="Жою">✕</button></td>`:'')+'</tr>').join('')+'</table>'}
+function render(){
+ $('#tE').innerHTML=tbl(['ID','Аты-жөні','Лауазымы','Бөлім','Қабылданған күні','Сағаттық ақы'],q('SELECT * FROM Employees ORDER BY employee_id'),{del:'e',sel:1});
+ $('#tW').innerHTML=tbl(['№','Қызметкер','Күні','Басталуы','Аяқталуы','Сағат'],q('SELECT w.work_id,e.full_name,w.work_date,w.start_time,w.end_time,w.hours FROM WorkTime w JOIN Employees e ON e.employee_id=w.employee_id ORDER BY w.work_date DESC,w.work_id DESC'),{del:'w'});
+ const cur=$('#w_e').value;$('#w_e').innerHTML=q('SELECT employee_id,full_name FROM Employees ORDER BY employee_id').map(r=>`<option value="${r[0]}">${esc(r[1])}</option>`).join('');if(cur)$('#w_e').value=cur}
+function hours(s,e){const m=t=>{const[a,b]=t.split(':');return a*60+ +b};let h=(m(e)-m(s))/60;if(h<=0)throw Error('Аяқталу уақыты басталудан кейін болуы керек');if(h>5)h-=1;return Math.round(h)}
+function showQ(sqlText){const out=$('#tQ');try{const res=db.exec(sqlText);save();render();
+ out.innerHTML=res.length?res.map(r=>tbl(r.columns,r.values)).join('<br>'):'<span class="f">Сұраныс орындалды (нәтиже кестесі жоқ).</span>'}catch(e){out.innerHTML=`<div class="err">Қате: ${esc(e.message)}</div>`}}
+$('#nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;document.querySelectorAll('nav button,section').forEach(x=>x.classList.remove('on'));e.target.classList.add('on');$('#'+t).classList.add('on')};
+$('#tE').onclick=e=>{const tr=e.target.closest('tr[data-id]');if(tr&&!e.target.dataset.del){selId=tr.dataset.id;render()}};
+document.addEventListener('click',e=>{const d=e.target.dataset.del;if(!d)return;const id=+e.target.dataset.id;
+ if(d==='e'){if(!confirm('Қызметкер және оның барлық жазбалары жойылады. Жалғастырасыз ба?'))return;['WorkTime','Salary','Employees'].forEach(t=>db.run(`DELETE FROM ${t} WHERE employee_id=?`,[id]));save()}
+ else run('DELETE FROM WorkTime WHERE work_id=?',[id]);render()});
+$('#addE').onclick=()=>{const n=$('#e_n').value.trim(),r=+$('#e_r').value;if(!n||!r)return alert('Аты-жөнін және сағаттық ақыны енгізіңіз.');
+ run('INSERT INTO Employees(full_name,position,department,hire_date,hourly_rate) VALUES(?,?,?,?,?)',[n,$('#e_p').value,$('#e_d').value,$('#e_h').value,r]);
+ ['e_n','e_p','e_d','e_h','e_r'].forEach(i=>$('#'+i).value='');render()};
+$('#upR').onclick=()=>{const r=+$('#newR').value;if(!selId)return alert('Алдымен кестеден қызметкерді таңдаңыз.');if(!r)return alert('Жаңа ақыны енгізіңіз.');
+ run('UPDATE Employees SET hourly_rate=? WHERE employee_id=?',[r,selId]);$('#newR').value='';render()};
+$('#calcH').onclick=()=>{try{$('#w_h').value=hours($('#w_s').value,$('#w_f').value)}catch(e){alert(e.message)}};
+$('#addW').onclick=()=>{if(!$('#w_d').value)return alert('Күнді таңдаңыз.');if(!$('#w_h').value)$('#calcH').click();if(!$('#w_h').value)return;
+ run('INSERT INTO WorkTime(employee_id,work_date,start_time,end_time,hours) VALUES(?,?,?,?,?)',[+$('#w_e').value,$('#w_d').value,$('#w_s').value,$('#w_f').value,+$('#w_h').value]);$('#w_h').value='';render()};
+$('#calcS').onclick=()=>{const m=$('#s_m').value;if(!m)return alert('Айды таңдаңыз.');
+ const rows=q("SELECT e.employee_id,e.full_name,SUM(w.hours),e.hourly_rate FROM Employees e JOIN WorkTime w ON w.employee_id=e.employee_id WHERE substr(w.work_date,1,7)=? GROUP BY e.employee_id ORDER BY e.employee_id",[m]);
+ db.run('DELETE FROM Salary WHERE month=?',[m]);let tot=0;
+ rows.forEach(r=>{const s=r[2]*r[3];tot+=s;db.run('INSERT INTO Salary(employee_id,month,total_hours,total_salary,hourly_rate) VALUES(?,?,?,?,?)',[r[0],m,r[2],s,r[3]])});save();
+ $('#tS').innerHTML=rows.length?tbl(['Қызметкер','Жұмыс сағаты','Сағаттық ақы (₸)','Есептелген жалақы (₸)'],rows.map(r=>[r[1],r[2],fmt(r[3]),fmt(r[2]*r[3])])):'<span class="f">Бұл ай бойынша жұмыс уақыты тіркелмеген.</span>';
+ $('#tot').textContent=rows.length?`Барлық қызметкерлерге жалпы сома: ${fmt(tot)} теңге`:''};
+$('#pre').innerHTML=Object.keys(PRESETS).map(k=>`<option>${esc(k)}</option>`).join('');
+$('#pre').onchange=()=>{$('#sql').value=PRESETS[$('#pre').value]};$('#sql').value=PRESETS[$('#pre').value];
+$('#run').onclick=()=>showQ($('#sql').value);
+$('#reset').onclick=()=>{if(confirm('Барлық өзгерістер өшіп, база бастапқы күйіне қайтады.')){seed();selId=null;$('#tS').innerHTML='';$('#tot').textContent='';$('#tQ').innerHTML='';render()}};
+initSqlJs({locateFile:f=>'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/'+f}).then(S=>{SQL=S;db=load();if(db)db.run('PRAGMA foreign_keys=ON');else seed();render()})
+ .catch(()=>{document.querySelector('main').innerHTML='<div class="card err">sql.js жүктелмеді. Интернет байланысын тексеріп, бетті жаңартыңыз.</div>'});
+</script>
+</body>
+</html>
